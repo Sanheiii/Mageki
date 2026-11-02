@@ -33,7 +33,7 @@
             </Style>
             <Style TargetType="Label" x:Key="SettingsFrameHeaderStyle">
                 <Setter Property="FontSize" Value="14" />
-                <Setter Property="Margin" Value="24,0,0,0" />
+                <Setter Property="Margin" Value="24,16,24,8" />
                 <Setter Property="TextColor" Value="{DynamicResource PrimaryColor}" />
             </Style>
             <Style TargetType="Label" x:Key="SettingsLabelStyle">
@@ -99,6 +99,7 @@
                                    Text="{x:Static resources:AppResources.Port}" />
                             <Entry Style="{StaticResource SettingsEntryStyle}" x:Name="PortEntry" Grid.Column="1"
                                    Keyboard="Numeric" MaxLength="5"
+                                   HandlerChanged="BorderlessEntry_HandlerChanged"
                                    Unfocused="PortEntry_Unfocused"
                                    Text="{Binding Port,Converter={StaticResource PortConverter}}"
                                    Placeholder="4354" />
@@ -296,10 +297,13 @@
                                     VerticalOptions="Center" />
                         </Grid>
                         <!--Aime卡号-->
-                        <Grid Style="{StaticResource SettingsGridStyle}">
+                        <Grid Style="{StaticResource SettingsGridStyle}"
+                              ColumnDefinitions="{OnPlatform Default='*,Auto', iOS='Auto,*'}">
                             <Label Style="{StaticResource SettingsLabelStyle}"
                                    Text="{x:Static resources:AppResources.AimeID}" />
                             <Entry Style="{StaticResource SettingsEntryStyle}" x:Name="AimeIdEntry" Grid.Column="1"
+                                   HandlerChanged="BorderlessEntry_HandlerChanged"
+                                   WidthRequest="{OnPlatform Default=210, iOS=-1}"
                                    Keyboard="Numeric" MaxLength="20" Text="{Binding Aimeid}"
                                    Placeholder="{x:Static resources:AppResources.AimeIDPlaceHolder}" />
                         </Grid>

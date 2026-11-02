@@ -10,6 +10,7 @@
     <Compile Include="../../Drawables/*.cs" Link="Drawables/%(Filename)%(Extension)" />
     <Compile Include="../../NotifyingEntity.cs" Link="NotifyingEntity.cs" />
     <Compile Include="../../Utils/Extensions.cs" Link="Extensions.cs" />
+    <Compile Include="../../Utils/CanvasSafeArea.cs" Link="CanvasSafeArea.cs" />
     <Compile Include="../../Services/INfcService.cs" Link="INfcService.cs" />
     <Compile Include="../../Services/ISettingsPopupService.cs" Link="ISettingsPopupService.cs" />
     <EmbeddedResource Include="../../Resources/Fonts/MaterialIconsRound-Regular.otf" LogicalName="Mageki.MaterialIconsRound" />

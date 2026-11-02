@@ -1,7 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>net10.0-android;net10.0-ios;net10.0-windows10.0.19041.0</TargetFrameworks>
+		<TargetFrameworks>net10.0-android;net10.0-ios</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
 
 		<OutputType>Exe</OutputType>
 		<RootNamespace>Mageki</RootNamespace>
@@ -38,11 +39,13 @@
 	</PropertyGroup>
 
 	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
-		<CodesignEntitlements>Platforms\iOS\Entitlements.plist</CodesignEntitlements>
+		<CodesignEntitlements Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">Platforms\iOS\Entitlements.plist</CodesignEntitlements>
+		<CodesignKey Condition="$(RuntimeIdentifier.StartsWith('iossimulator-'))">-</CodesignKey>
+		<CodesignRequireProvisioningProfile Condition="$(RuntimeIdentifier.StartsWith('iossimulator-'))">false</CodesignRequireProvisioningProfile>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|AnyCPU'">
-	  <MtouchDebug>False</MtouchDebug>
+	  <MtouchDebug>True</MtouchDebug>
 	  <ApplicationTitle>MagekiNeo</ApplicationTitle>
 	  <ApplicationId>icu.sanhei.mageki</ApplicationId>
 	</PropertyGroup>

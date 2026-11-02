@@ -17,7 +17,7 @@ namespace Mageki
     public class UdpIO : IO
     {
         private UdpClient client;
-        private Thread pollThread;
+        private readonly CancellationTokenSource lifetime = new();
         private byte helloRandomValue;
         private Timer heartbeatTimer = new Timer(400) { AutoReset = true };
         private Timer disconnectTimer = new Timer(1500) { AutoReset = false };
@@ -64,8 +64,7 @@ namespace Mageki
                 heartbeatTimer.Elapsed += HeartbeatTimer_Elapsed;
                 heartbeatTimer.Start();
                 disconnectTimer.Elapsed += DisconnectTimer_Elapsed;
-                pollThread = new Thread(PollThread) { IsBackground = true };
-                pollThread.Start();
+                _ = PollAsync();
             }
             catch (Exception e)
             {
@@ -102,14 +101,22 @@ namespace Mageki
         /// <summary>
         /// 用于接收数据并设置LED
         /// </summary>
-        private void PollThread()
+        private async Task PollAsync()
         {
             while (!disposedValue)
             {
                 try
                 {
-                    byte[] buffer = client.Receive(ref ep);
-                    ParseBuffer(buffer);
+                    // A blocking Receive can make socket disposal wait on iOS.
+                    // Do not capture the UI context that initializes the transport.
+                    var received = await client.ReceiveAsync(lifetime.Token).ConfigureAwait(false);
+                    ep = received.RemoteEndPoint;
+                    ParseBuffer(received.Buffer);
+                }
+                catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+                {
+                    if (disposedValue) return;
+                    App.Logger.Error(ex);
                 }
                 catch (Exception ex)
                 {
@@ -207,6 +214,7 @@ namespace Mageki
                 disposedValue = true;
                 if (disposing)
                 {
+                    lifetime.Cancel();
                     // TODO: 释放托管状态(托管对象)
                     if (Status == Status.Connected)
                         Status = Status.Disconnected;

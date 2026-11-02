@@ -18,8 +18,10 @@ if (args is ["--native-tcp", var tcpDirectory])
 
 await TcpRegression();
 await UdpRegression();
+await UdpPendingReceiveDisposalRegression();
 await StaticIoRegression();
 InputRegression();
+CanvasSafeAreaRegression();
 await IosGestureRegression();
 StaticIO.Dispose();
 Console.WriteLine("PASS: TCP fragmentation/reconnect/timeout, UDP handshake/LED/input, settings transport reuse, touch/lever/card regressions.");
@@ -177,6 +179,38 @@ static async Task<UdpReceiveResult> ReadUdpInput(UdpClient peer, CancellationTok
     }
 }
 
+static async Task UdpPendingReceiveDisposalRegression()
+{
+    using var peer = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+    int port = ((IPEndPoint)peer.Client.LocalEndPoint!).Port;
+    for (int i = 0; i < 10; i++)
+    {
+        var context = new QueuedSynchronizationContext();
+        var previous = SynchronizationContext.Current;
+        var io = new UdpIO(IPAddress.Loopback, port);
+        int notifications = 0;
+        io.OnLedChanged += (_, _) => Interlocked.Increment(ref notifications);
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(context);
+            io.Init();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        using var timeout = new CancellationTokenSource(3000);
+        var hello = await peer.ReceiveAsync(timeout.Token);
+        await peer.SendAsync(new byte[] { 20, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+            hello.RemoteEndPoint, timeout.Token);
+        await WaitFor(() => Volatile.Read(ref notifications) == 1, "UDP receive runs without pumping UI context");
+        await Task.Run(io.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+        Check(context.PostCount == 0, "UDP receive must not depend on the UI context");
+    }
+    Console.WriteLine("PASS: repeated UDP disposal with pending receive");
+}
+
 static async Task StaticIoRegression()
 {
     Settings.Port = (ushort)FreePort();
@@ -244,6 +278,19 @@ static void InputRegression()
     Check(StaticIO.Data.AimePacket.All(b => b == 255), "invalid card uses configured disk card");
     settings.HandleTouchCancelled(7);
     Console.WriteLine("PASS: drawable gestures, final lever movement, Aime BCD and cancellation");
+}
+
+static void CanvasSafeAreaRegression()
+{
+    var leftNotch = Mageki.Utils.CanvasSafeArea.GetContentBounds(2400, 1080, 800, 360, 50, 0, 0, 10);
+    Check(leftNotch == new SKRect(150, 0, 2400, 1050), "safe insets scale from view units to canvas pixels");
+    var rightNotch = Mageki.Utils.CanvasSafeArea.GetContentBounds(2400, 1080, 800, 360, 0, 0, 50, 10);
+    Check(rightNotch == new SKRect(0, 0, 2250, 1050), "landscape flip moves the inset without changing canvas size");
+    var plain = Mageki.Utils.CanvasSafeArea.GetContentBounds(2400, 1080, 800, 360, 0, 0, 0, 0);
+    Check(plain == SKRect.Create(2400, 1080), "devices without cutouts retain the full canvas");
+    var beforeLayout = Mageki.Utils.CanvasSafeArea.GetContentBounds(2400, 1080, 0, 0, 50, 0, 0, 0);
+    Check(beforeLayout == plain, "unmeasured native view cannot produce invalid coordinates");
+    Console.WriteLine("PASS: canvas safe-area scaling, rotation and zero-inset layout");
 }
 
 static async Task IosGestureRegression()
@@ -316,4 +363,12 @@ sealed class PopupStub : ISettingsPopupService
     public event Action? Showing;
     public int Count { get; private set; }
     public Task ShowAsync() { Count++; Showing?.Invoke(); return Task.CompletedTask; }
+}
+
+sealed class QueuedSynchronizationContext : SynchronizationContext
+{
+    private int postCount;
+    public int PostCount => Volatile.Read(ref postCount);
+    public override void Post(SendOrPostCallback callback, object? state) =>
+        Interlocked.Increment(ref postCount);
 }

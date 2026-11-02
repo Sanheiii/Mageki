@@ -40,6 +40,11 @@ namespace Mageki
         private IList<TouchableObject> touchableObject;
         int oldWidth = -1;
         int oldHeight = -1;
+        private SKRect contentBounds;
+#if IOS
+        private CanvasSafeAreaObserver? safeAreaObserver;
+        private Foundation.NSObject? orientationObserver;
+#endif
 
         #region 常量
 
@@ -68,6 +73,9 @@ namespace Mageki
 
         public ControllerPanel(INfcService nfcService, ISettingsPopupService settingsPopupService)
         {
+            // Keep the native canvas full screen; apply safe insets to its
+            // internal control coordinates, never to the canvas container.
+            SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.None;
             settingButton = new SettingButton(nfcService, settingsPopupService);
             circles = new Circles(keyboard);
             touchableObject = new List<TouchableObject>()
@@ -82,6 +90,38 @@ namespace Mageki
             //捕获点击
             canvasView.EnableTouchEvents = true;
             canvasView.Touch += CanvasView_Touch;
+#if IOS
+            canvasView.HandlerChanging += (_, _) =>
+            {
+                safeAreaObserver?.RemoveFromSuperview();
+                safeAreaObserver?.Dispose();
+                safeAreaObserver = null;
+                if (orientationObserver is not null)
+                {
+                    Foundation.NSNotificationCenter.DefaultCenter.RemoveObserver(orientationObserver);
+                    orientationObserver.Dispose();
+                    orientationObserver = null;
+                    UIKit.UIDevice.CurrentDevice.EndGeneratingDeviceOrientationNotifications();
+                }
+            };
+            canvasView.HandlerChanged += (_, _) =>
+            {
+                if (canvasView.Handler?.PlatformView is UIKit.UIView nativeView)
+                {
+                    safeAreaObserver = new CanvasSafeAreaObserver(ForceUpdate)
+                    {
+                        Frame = nativeView.Bounds,
+                        AutoresizingMask = UIKit.UIViewAutoresizing.FlexibleWidth | UIKit.UIViewAutoresizing.FlexibleHeight,
+                        UserInteractionEnabled = false
+                    };
+                    nativeView.AddSubview(safeAreaObserver);
+                    UIKit.UIDevice.CurrentDevice.BeginGeneratingDeviceOrientationNotifications();
+                    orientationObserver = Foundation.NSNotificationCenter.DefaultCenter.AddObserver(
+                        UIKit.UIDevice.OrientationDidChangeNotification, _ => ForceUpdate());
+                    ForceUpdate();
+                }
+            };
+#endif
 
             Settings.ValueChanged += Settings_ValueChanged;
             StaticIO.OnLedChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() => SetLed(StaticIO.Colors));
@@ -134,16 +174,22 @@ namespace Mageki
             SKCanvas canvas = surface.Canvas;
             //清空画布
             canvas.Clear(SKColors.White);
-            if (oldWidth != info.Width || oldHeight != info.Height || requireUpdate)
+            var nextBounds = GetContentBounds(info.Width, info.Height);
+            if (oldWidth != info.Width || oldHeight != info.Height || contentBounds != nextBounds || requireUpdate)
             {
-                if (oldWidth >= 0 && (oldWidth != info.Width || oldHeight != info.Height))
+                if (oldWidth >= 0 && (oldWidth != info.Width || oldHeight != info.Height || contentBounds != nextBounds))
                     ReleaseInputs();
+                contentBounds = nextBounds;
                 requireUpdate = false;
-                Update(info.Width, info.Height);
+                Update(contentBounds.Width, contentBounds.Height);
             }
 
             lever.FlushMovement();
             UpdateIO();
+            // Do not clip to the safe area: the background and decorative rings
+            // still render all the way to the physical screen edges.
+            canvas.Save();
+            canvas.Translate(contentBounds.Left, contentBounds.Top);
             circles.Draw(canvas);
 
             lMenuFrame.Draw(canvas);
@@ -160,9 +206,62 @@ namespace Mageki
             keyboard.Draw(canvas);
 
             settingButton.Draw(canvas);
+            canvas.Restore();
 
             oldWidth = info.Width;
             oldHeight = info.Height;
+        }
+
+        private SKRect GetContentBounds(int width, int height)
+        {
+#if IOS
+            if (canvasView.Handler?.PlatformView is UIKit.UIView nativeView)
+            {
+                var insets = nativeView.SafeAreaInsets;
+                double left = (double)insets.Left;
+                double right = (double)insets.Right;
+                // UIKit also reserves the opposite rounded edge in landscape.
+                // Only inset the notch side; keep the phone's bottom edge full bleed.
+                // MAUI also supports applications without a scene manifest.
+                var orientation = nativeView.Window?.WindowScene?.InterfaceOrientation
+                    ?? UIKit.UIApplication.SharedApplication.StatusBarOrientation;
+                // A 180-degree landscape flip can leave native bounds and insets
+                // unchanged. Device notifications still report the notch side.
+                orientation = UIKit.UIDevice.CurrentDevice.Orientation switch
+                {
+                    UIKit.UIDeviceOrientation.LandscapeLeft => UIKit.UIInterfaceOrientation.LandscapeRight,
+                    UIKit.UIDeviceOrientation.LandscapeRight => UIKit.UIInterfaceOrientation.LandscapeLeft,
+                    _ => orientation
+                };
+                switch (orientation)
+                {
+                    case UIKit.UIInterfaceOrientation.LandscapeLeft:
+                        left = 0;
+                        break;
+                    case UIKit.UIInterfaceOrientation.LandscapeRight:
+                        right = 0;
+                        break;
+                }
+                return CanvasSafeArea.GetContentBounds(width, height,
+                    (double)nativeView.Bounds.Width, (double)nativeView.Bounds.Height,
+                    left, (double)insets.Top, right, (double)insets.Bottom);
+            }
+#elif ANDROID
+            if (OperatingSystem.IsAndroidVersionAtLeast(28) &&
+                canvasView.Handler?.PlatformView is Android.Views.View nativeView &&
+                nativeView.RootWindowInsets?.DisplayCutout is { } cutout)
+            {
+                int[] location = new int[2];
+                nativeView.GetLocationInWindow(location);
+                var root = nativeView.RootView;
+                return CanvasSafeArea.GetContentBounds(width, height, nativeView.Width, nativeView.Height,
+                    System.Math.Max(0, cutout.SafeInsetLeft - location[0]),
+                    System.Math.Max(0, cutout.SafeInsetTop - location[1]),
+                    System.Math.Max(0, location[0] + nativeView.Width - (root.Width - cutout.SafeInsetRight)),
+                    System.Math.Max(0, location[1] + nativeView.Height - (root.Height - cutout.SafeInsetBottom)));
+            }
+#endif
+            return SKRect.Create(width, height);
         }
 
         /// <summary>
@@ -170,7 +269,7 @@ namespace Mageki
         /// </summary>
         /// <param name="width"></param>
         /// <param name="height"></param>
-        private void Update(int width, int height)
+        private void Update(float width, float height)
         {
             var nSide = BitConverter.GetBytes(keyboard.ShowLeft)[0] + BitConverter.GetBytes(keyboard.ShowRight)[0];
             float baseCoef = 1 / (PanelPaddingRatio * 2 + LRSpacingCoef * (nSide / 2) + ButtonSpacingCoef * nSide * 2 +
@@ -244,11 +343,13 @@ namespace Mageki
         /// <param name="args"></param>
         private void CanvasView_Touch(object sender, SKTouchEventArgs args)
         {
-            // SKTouchEventArgs.Location is already in the canvas coordinate system.
-            SKPoint pixelLocation = args.Location;
+            // Reverse the drawing translation; tracked drags may leave the safe
+            // area, while a new gesture must start inside it.
+            SKPoint pixelLocation = new(args.Location.X - contentBounds.Left, args.Location.Y - contentBounds.Top);
             switch (args.ActionType)
             {
                 case SKTouchAction.Pressed:
+                    if (!contentBounds.Contains(args.Location)) break;
                     if (!activeTouches.Add(args.Id)) break;
                     foreach (TouchableObject obj in touchableObject)
                     {
