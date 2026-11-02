@@ -27,20 +27,6 @@ namespace Mageki.Utils
                 response.EnsureSuccessStatusCode();
                 string responseString = await response.Content.ReadAsStringAsync();
                 JObject data = JObject.Parse(responseString);
-                // Xamarin packages from the original repository are not upgrades for the MAUI app.
-                string extension =
-#if ANDROID
-                    ".apk";
-#elif WINDOWS
-                    ".zip";
-#else
-                    ".ipa";
-#endif
-                bool compatible = data["assets"]?.Any(asset =>
-                    asset.Value<string>("name") is { } name &&
-                    name.StartsWith("MagekiNeo", StringComparison.OrdinalIgnoreCase) &&
-                    name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) == true;
-                if (!compatible) return CheckVersionResult.Unavailable;
                 Version current = Version.Parse(VersionTracking.CurrentVersion);
                 Version latest = Version.Parse(data.Value<string>("tag_name")!.TrimStart('v', 'V'));
                 if (current < latest && (force || Settings.IgnoredVersion < latest))
@@ -81,7 +67,6 @@ namespace Mageki.Utils
             CanUpdate,
             Ignored,
             Latest,
-            Unavailable,
             Error
         }
     }

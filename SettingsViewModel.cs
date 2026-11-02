@@ -326,8 +326,6 @@ namespace Mageki
                     : Application.Current?.Windows.FirstOrDefault()?.Page;
                 if (result == Utils.Update.CheckVersionResult.Latest)
                     await element.DisplayToastAsync(AppResources.MagekiIsUpToDate);
-                else if (result == Utils.Update.CheckVersionResult.Unavailable)
-                    await element.DisplayToastAsync(AppResources.NoCompatibleRelease);
                 else if (result == Utils.Update.CheckVersionResult.Error)
                     await element.DisplayToastAsync(AppResources.CheckUpdateFailed);
             }

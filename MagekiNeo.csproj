@@ -20,14 +20,14 @@
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>
 
 		<!-- Display name -->
-		<ApplicationTitle>MagekiNeo</ApplicationTitle>
+		<ApplicationTitle>Mageki</ApplicationTitle>
 
 		<!-- App Identifier -->
-		<ApplicationId>com.sanheiii.magekineo</ApplicationId>
+		<ApplicationId>icu.sanhei.mageki</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-		<ApplicationVersion>1</ApplicationVersion>
+		<ApplicationDisplayVersion>3.0.0</ApplicationDisplayVersion>
+		<ApplicationVersion>19</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -46,42 +46,42 @@
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-ios|AnyCPU'">
 	  <MtouchDebug>True</MtouchDebug>
-	  <ApplicationTitle>MagekiNeo</ApplicationTitle>
+	  <ApplicationTitle>Mageki</ApplicationTitle>
 	  <ApplicationId>icu.sanhei.mageki</ApplicationId>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-ios|AnyCPU'">
 	  <MtouchDebug>False</MtouchDebug>
-	  <ApplicationTitle>MagekiNeo</ApplicationTitle>
+	  <ApplicationTitle>Mageki</ApplicationTitle>
 	  <ApplicationId>icu.sanhei.mageki</ApplicationId>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-android|AnyCPU'">
-	  <ApplicationTitle>MagekiNeo</ApplicationTitle>
+	  <ApplicationTitle>Mageki</ApplicationTitle>
 	  <ApplicationId>icu.sanhei.mageki</ApplicationId>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-windows10.0.19041.0|AnyCPU'">
-	  <ApplicationTitle>MagekiNeo</ApplicationTitle>
+	  <ApplicationTitle>Mageki</ApplicationTitle>
 	  <ApplicationId>icu.sanhei.mageki</ApplicationId>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
-	  <ApplicationTitle>MagekiNeo</ApplicationTitle>
+	  <ApplicationTitle>Mageki</ApplicationTitle>
 	  <ApplicationId>icu.sanhei.mageki</ApplicationId>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-windows10.0.19041.0|AnyCPU'">
-	  <ApplicationTitle>MagekiNeo</ApplicationTitle>
+	  <ApplicationTitle>Mageki</ApplicationTitle>
 	  <ApplicationId>icu.sanhei.mageki</ApplicationId>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+		<MauiIcon Include="Resources\AppIcon\appicon.png" Color="#FFFFFF" />
 
-		<!-- Splash Screen -->
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+		<!-- Keep the native launch screen blank. -->
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#FFFFFF" BaseSize="128,128" />
 
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
